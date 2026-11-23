@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/constants.dart';
 import '../../core/utils.dart';
 import '../../models/user_model.dart';
 import '../../viewmodels/admin_viewmodel.dart';
@@ -21,12 +22,22 @@ class _AltaCiudadanoViewState extends State<AltaCiudadanoView> {
   final _email = TextEditingController();
   final _telefono = TextEditingController();
   final _password = TextEditingController(text: AppUtils.generarPasswordTemporal());
-  late final Stream<List<UserModel>> _ciudadanos;
+  String _role = AppConstants.roleCiudadano;
+  late Stream<List<UserModel>> _usuarios;
+
+  bool get _esSupervisor => _role == AppConstants.roleSupervisor;
 
   @override
   void initState() {
     super.initState();
-    _ciudadanos = context.read<AdminViewModel>().ciudadanos;
+    _usuarios = context.read<AdminViewModel>().usuariosPorRol(_role);
+  }
+
+  void _cambiarRol(String role) {
+    setState(() {
+      _role = role;
+      _usuarios = context.read<AdminViewModel>().usuariosPorRol(role);
+    });
   }
 
   @override
@@ -46,6 +57,7 @@ class _AltaCiudadanoViewState extends State<AltaCiudadanoView> {
           email: _email.text,
           telefono: _telefono.text,
           passwordTemporal: _password.text,
+          role: _role,
         );
     if (!mounted) return;
     if (r.error != null) {
@@ -56,9 +68,9 @@ class _AltaCiudadanoViewState extends State<AltaCiudadanoView> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: AppColors.exito, size: 44),
-        title: const Text('Ciudadano registrado'),
+        title: Text(_esSupervisor ? 'Supervisor registrado' : 'Ciudadano registrado'),
         content: SelectableText(
-          'Entrega estas credenciales al ciudadano:\n\n'
+          'Entrega estas credenciales al ${_esSupervisor ? 'supervisor' : 'ciudadano'}:\n\n'
           'Correo: ${r.email}\nContraseña temporal: ${r.password}\n\n'
           'Se le pedirá cambiarla en su primer inicio de sesión.',
         ),
@@ -85,7 +97,7 @@ class _AltaCiudadanoViewState extends State<AltaCiudadanoView> {
   Widget build(BuildContext context) {
     final busy = context.watch<AdminViewModel>().busy;
     return Scaffold(
-      appBar: AppBar(title: const Text('Alta de Ciudadanos')),
+      appBar: AppBar(title: const Text('Alta de usuarios')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -97,8 +109,27 @@ class _AltaCiudadanoViewState extends State<AltaCiudadanoView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'El correo electrónico es el identificador único del ciudadano (evita conflictos por homonimia).',
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(
+                          value: AppConstants.roleCiudadano,
+                          label: Text('Ciudadano'),
+                          icon: Icon(Icons.person_outline),
+                        ),
+                        ButtonSegment(
+                          value: AppConstants.roleSupervisor,
+                          label: Text('Supervisor'),
+                          icon: Icon(Icons.visibility_outlined),
+                        ),
+                      ],
+                      selected: {_role},
+                      onSelectionChanged: (s) => _cambiarRol(s.first),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _esSupervisor
+                          ? 'El supervisor solo consulta: ve el dashboard de estadísticas, trámites y reportes, sin poder modificar nada.'
+                          : 'El correo electrónico es el identificador único del ciudadano (evita conflictos por homonimia).',
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -140,21 +171,21 @@ class _AltaCiudadanoViewState extends State<AltaCiudadanoView> {
                       icon: busy
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.person_add_alt_1),
-                      label: const Text('Registrar ciudadano'),
+                      label: Text(_esSupervisor ? 'Registrar supervisor' : 'Registrar ciudadano'),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-          const SectionTitle('Ciudadanos registrados'),
+          SectionTitle(_esSupervisor ? 'Supervisores registrados' : 'Ciudadanos registrados'),
           StreamBuilder<List<UserModel>>(
-            stream: _ciudadanos,
+            stream: _usuarios,
             builder: (context, snap) {
               if (snap.hasError) return ErrorState(error: snap.error);
               if (!snap.hasData) return const LoadingState();
               final list = snap.data!;
-              if (list.isEmpty) return const EmptyState(icon: Icons.people_outline, message: 'Aún no hay ciudadanos.');
+              if (list.isEmpty) return const EmptyState(icon: Icons.people_outline, message: 'Aún no hay usuarios de este tipo.');
               return Column(
                 children: list
                     .map((u) => Card(

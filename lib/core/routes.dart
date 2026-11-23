@@ -6,6 +6,7 @@ import '../views/admin/agua_tramites_admin_view.dart';
 import '../views/admin/alta_ciudadano_view.dart';
 import '../views/admin/audit_log_view.dart';
 import '../views/admin/branding_admin_view.dart';
+import '../views/admin/dashboard_view.dart';
 import '../views/admin/dependencia_form_view.dart';
 import '../views/admin/dependencias_admin_view.dart';
 import '../views/admin/noticias_alertas_admin_view.dart';
@@ -28,6 +29,7 @@ class AppRoutes {
   static const adminNoticiasAlertas = '/admin/noticias-alertas';
   static const adminAguaTramites = '/admin/agua-tramites';
   static const adminAudit = '/admin/bitacora';
+  static const adminDashboard = '/admin/dashboard';
 
   // Ciudadano
   static const dependenciaDetalle = '/dependencia';
@@ -64,6 +66,9 @@ class AppRoutes {
         break;
       case adminAudit:
         page = const AuditLogView();
+        break;
+      case adminDashboard:
+        page = const DashboardView();
         break;
       case dependenciaDetalle:
         if (args is! DependenciaModel) return null;

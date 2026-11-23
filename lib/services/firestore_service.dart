@@ -45,8 +45,10 @@ class FirestoreService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-  Stream<List<UserModel>> ciudadanos() => _col(AppConstants.colUsers)
-      .where('role', isEqualTo: AppConstants.roleCiudadano)
+  Stream<List<UserModel>> ciudadanos() => usuariosPorRol(AppConstants.roleCiudadano);
+
+  Stream<List<UserModel>> usuariosPorRol(String role) => _col(AppConstants.colUsers)
+      .where('role', isEqualTo: role)
       .snapshots()
       .map((s) => s.docs.map(UserModel.fromDoc).toList()..sort((a, b) => _desc(a.createdAt, b.createdAt)));
 

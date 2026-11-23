@@ -9,6 +9,7 @@ import 'admin/admin_home_view.dart';
 import 'auth/change_password_view.dart';
 import 'auth/login_view.dart';
 import 'ciudadano/ciudadano_home_view.dart';
+import 'supervisor/supervisor_home_view.dart';
 
 /// Decide la pantalla inicial según la sesión y el rol almacenado en Firestore.
 class AuthGate extends StatelessWidget {
@@ -26,6 +27,7 @@ class AuthGate extends StatelessWidget {
         final user = vm.user!;
         if (user.mustChangePassword) return const ChangePasswordView();
         if (user.isAdmin) return const AdminHomeView();
+        if (user.isSupervisor) return const SupervisorHomeView();
         return const CiudadanoHomeView();
     }
   }

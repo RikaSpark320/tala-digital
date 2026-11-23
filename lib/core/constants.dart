@@ -7,6 +7,11 @@ class AppConstants {
   // Roles
   static const roleAdmin = 'admin';
   static const roleCiudadano = 'ciudadano';
+  static const roleSupervisor = 'supervisor';
+
+  // Datos de demostración
+  static const demoPassword = 'TalaDemo2026';
+  static const demoDominio = 'demo.tala.mx';
 
   // Colecciones de Firestore
   static const colUsers = 'users';

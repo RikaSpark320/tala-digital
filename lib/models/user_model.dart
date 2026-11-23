@@ -25,6 +25,18 @@ class UserModel {
   });
 
   bool get isAdmin => role == AppConstants.roleAdmin;
+  bool get isSupervisor => role == AppConstants.roleSupervisor;
+
+  String get roleLabel {
+    switch (role) {
+      case AppConstants.roleAdmin:
+        return 'Administrador';
+      case AppConstants.roleSupervisor:
+        return 'Supervisor';
+      default:
+        return 'Ciudadano';
+    }
+  }
 
   factory UserModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? <String, dynamic>{};

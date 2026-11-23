@@ -14,6 +14,7 @@ import '../models/tramite_model.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+import '../services/seed_service.dart';
 import '../services/storage_service.dart';
 
 class AltaResult {
@@ -24,11 +25,12 @@ class AltaResult {
 }
 
 class AdminViewModel extends ChangeNotifier {
-  AdminViewModel(this._fs, this._auth, this._storage);
+  AdminViewModel(this._fs, this._auth, this._storage) : _seed = SeedService(_auth);
 
   final FirestoreService _fs;
   final AuthService _auth;
   final StorageService _storage;
+  final SeedService _seed;
 
   bool _busy = false;
   bool get busy => _busy;
@@ -47,6 +49,7 @@ class AdminViewModel extends ChangeNotifier {
 
   // ---------------- Streams
   Stream<List<UserModel>> get ciudadanos => _fs.ciudadanos();
+  Stream<List<UserModel>> usuariosPorRol(String role) => _fs.usuariosPorRol(role);
   Stream<List<PredioCatastral>> get predios => _fs.todosLosPredios();
   Stream<List<ReporteCiudadano>> get reportes => _fs.todosLosReportes();
   Stream<List<NoticiaComunicado>> get noticias => _fs.noticias();
@@ -61,12 +64,14 @@ class AdminViewModel extends ChangeNotifier {
     required String email,
     required String telefono,
     required String passwordTemporal,
+    String role = AppConstants.roleCiudadano,
   }) async {
     final correo = email.trim().toLowerCase();
+    final rolValido = role == AppConstants.roleSupervisor ? AppConstants.roleSupervisor : AppConstants.roleCiudadano;
     _setBusy(true);
     try {
       if (await _fs.emailExists(correo)) {
-        return const AltaResult(error: 'Ya existe un ciudadano registrado con ese correo.');
+        return const AltaResult(error: 'Ya existe un usuario registrado con ese correo.');
       }
       final uid = await _auth.createUserWithSecondaryApp(email: correo, password: passwordTemporal);
       await _fs.createUserProfile(UserModel(
@@ -74,10 +79,13 @@ class AdminViewModel extends ChangeNotifier {
         email: correo,
         nombre: nombre.trim(),
         telefono: telefono.trim(),
-        role: AppConstants.roleCiudadano,
+        role: rolValido,
         mustChangePassword: true,
       ));
-      await _audit('ALTA_CIUDADANO', 'Alta de $nombre <$correo> (uid: $uid)');
+      await _audit(
+        rolValido == AppConstants.roleSupervisor ? 'ALTA_SUPERVISOR' : 'ALTA_CIUDADANO',
+        'Alta de $nombre <$correo> (uid: $uid)',
+      );
       return AltaResult(email: correo, password: passwordTemporal);
     } catch (e) {
       return AltaResult(error: AuthService.mapError(e));
@@ -270,6 +278,33 @@ class AdminViewModel extends ChangeNotifier {
       return null;
     } catch (e) {
       return 'No se pudo actualizar: $e';
+    }
+  }
+
+  // ---------------- Datos de demostración
+  Future<String?> cargarDatosDemo() async {
+    _setBusy(true);
+    try {
+      final r = await _seed.cargar();
+      await _audit('CARGA_DATOS_DEMO', '${r.total} registros de demostración');
+      return null;
+    } catch (e) {
+      return 'No se pudieron cargar los datos demo: ${AuthService.mapError(e)}';
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<String?> eliminarDatosDemo() async {
+    _setBusy(true);
+    try {
+      final n = await _seed.eliminar();
+      await _audit('ELIMINAR_DATOS_DEMO', '$n registros eliminados');
+      return null;
+    } catch (e) {
+      return 'No se pudieron eliminar los datos demo: $e';
+    } finally {
+      _setBusy(false);
     }
   }
 }

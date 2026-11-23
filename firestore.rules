@@ -5,6 +5,7 @@ rules_version = '2';
 // - Configuración institucional (logotipos) es de lectura pública (la pantalla de Login la usa).
 // - Dependencias, noticias y alertas: lectura para usuarios autenticados.
 // - Toda escritura institucional queda restringida al rol 'admin'.
+// - El rol 'supervisor' puede LEER todo (dashboard) pero no escribir nada.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -12,10 +13,21 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     function isAdmin() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return hasProfile() && myRole() == 'admin';
+    }
+
+    // Admin o Supervisor (solo lectura)
+    function isStaff() {
+      return hasProfile() && myRole() in ['admin', 'supervisor'];
     }
 
     function isOwner() {
@@ -37,7 +49,7 @@ service cloud.firestore {
 
     // ---------- Usuarios ----------
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
@@ -47,7 +59,7 @@ service cloud.firestore {
 
     // ---------- Predios catastrales ----------
     match /predios/{predioId} {
-      allow read: if isAdmin() || isOwner();
+      allow read: if isStaff() || isOwner();
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (isOwner() && validPaymentUpdate());
     }
@@ -61,14 +73,14 @@ service cloud.firestore {
 
     // ---------- Trámites ----------
     match /tramites/{tramiteId} {
-      allow read: if isAdmin() || isOwner();
+      allow read: if isStaff() || isOwner();
       allow write: if isAdmin();
     }
 
     // ---------- Reportes ciudadanos ----------
     match /reportes/{reporteId} {
-      allow read: if isAdmin() || isOwner();
-      allow create: if signedIn()
+      allow read: if isStaff() || isOwner();
+      allow create: if isAdmin() || signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.estatus == 'pendiente';
       allow update: if isAdmin()
@@ -102,7 +114,8 @@ service cloud.firestore {
 
     // ---------- Bitácora (inmutable) ----------
     match /audit_logs/{logId} {
-      allow read, create: if isAdmin();
+      allow read: if isStaff();
+      allow create: if isAdmin();
       allow update, delete: if false;
     }
   }

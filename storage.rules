@@ -13,6 +13,11 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function isStaff() {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'supervisor'];
+    }
+
     function isImage(maxMb) {
       return request.resource.contentType.matches('image/.*')
         && request.resource.size < maxMb * 1024 * 1024;
@@ -40,7 +45,7 @@ service firebase.storage {
 
     // Evidencia fotográfica de reportes: carpeta por ciudadano
     match /reportes/{uid}/{file} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       allow write: if signedIn() && request.auth.uid == uid && isImage(8);
     }
   }

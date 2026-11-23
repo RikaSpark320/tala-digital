@@ -63,6 +63,34 @@ class AuthService {
     }
   }
 
+  /// Para datos de demostración: crea la cuenta o, si ya existe, obtiene su UID
+  /// iniciando sesión en la instancia secundaria con la contraseña demo.
+  Future<String> getOrCreateUserWithSecondaryApp({required String email, required String password}) async {
+    try {
+      return await createUserWithSecondaryApp(email: email, password: password);
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'email-already-in-use') rethrow;
+    }
+    FirebaseApp secondary;
+    try {
+      secondary = Firebase.app(_secondaryAppName);
+    } catch (_) {
+      secondary = await Firebase.initializeApp(name: _secondaryAppName, options: Firebase.app().options);
+    }
+    final secondaryAuth = FirebaseAuth.instanceFor(app: secondary);
+    try {
+      final cred = await secondaryAuth.signInWithEmailAndPassword(email: email.trim(), password: password);
+      final uid = cred.user?.uid;
+      if (uid == null) {
+        throw FirebaseAuthException(code: 'unknown', message: 'No se obtuvo el UID de $email');
+      }
+      await secondaryAuth.signOut();
+      return uid;
+    } finally {
+      await secondary.delete();
+    }
+  }
+
   static String mapError(Object e) {
     if (e is FirebaseAuthException) {
       switch (e.code) {
