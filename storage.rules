@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Reglas de Firebase Storage - Tala Digital
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isImage(maxMb) {
+      return request.resource.contentType.matches('image/.*')
+        && request.resource.size < maxMb * 1024 * 1024;
+    }
+
+    // Logotipos institucionales: solo PNG, lectura pública
+    match /branding/{file} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.contentType == 'image/png'
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Fotografías de encargados de área
+    match /encargados/{file} {
+      allow read: if signedIn();
+      allow write: if isAdmin() && isImage(5);
+    }
+
+    // Imágenes de comunicados
+    match /noticias/{file} {
+      allow read: if signedIn();
+      allow write: if isAdmin() && isImage(5);
+    }
+
+    // Evidencia fotográfica de reportes: carpeta por ciudadano
+    match /reportes/{uid}/{file} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if signedIn() && request.auth.uid == uid && isImage(8);
+    }
+  }
+}

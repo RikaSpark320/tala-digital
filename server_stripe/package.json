@@ -1,0 +1,19 @@
+{
+  "name": "tala-stripe-server",
+  "version": "1.0.0",
+  "description": "Servidor local de Stripe (modo prueba, MXN) para la demo de Tala Digital",
+  "main": "server_stripe.js",
+  "private": true,
+  "scripts": {
+    "start": "node server_stripe.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "stripe": "^17.5.0"
+  }
+}

@@ -1,0 +1,17 @@
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.idea/
+*.iml
+.env
+android/app/google-services.json
+server_stripe/node_modules/
+server_stripe/.env
+
+# Secretos - no subir
+.env
+server_stripe/.env
+android/app/google-services.json
+server_stripe/node_modules/

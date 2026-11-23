@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// Reglas de seguridad - Tala Digital
+// - Cada ciudadano solo ve sus propios predios, reportes y trámites.
+// - Configuración institucional (logotipos) es de lectura pública (la pantalla de Login la usa).
+// - Dependencias, noticias y alertas: lectura para usuarios autenticados.
+// - Toda escritura institucional queda restringida al rol 'admin'.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isOwner() {
+      return signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // El ciudadano solo puede marcar como pagado, con referencia de Stripe (pi_...)
+    function validPaymentUpdate() {
+      return resource.data.pagado == false
+        && onlyChanges(['pagado', 'fechaPago', 'referenciaPago'])
+        && request.resource.data.pagado == true
+        && request.resource.data.referenciaPago is string
+        && request.resource.data.referenciaPago.matches('^pi_.*');
+    }
+
+    // ---------- Usuarios ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && onlyChanges(['mustChangePassword', 'updatedAt'])
+            && request.resource.data.mustChangePassword == false);
+    }
+
+    // ---------- Predios catastrales ----------
+    match /predios/{predioId} {
+      allow read: if isAdmin() || isOwner();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isOwner() && validPaymentUpdate());
+    }
+
+    // ---------- Agua potable (consulta por número de contrato) ----------
+    match /agua_contratos/{contrato} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && validPaymentUpdate());
+    }
+
+    // ---------- Trámites ----------
+    match /tramites/{tramiteId} {
+      allow read: if isAdmin() || isOwner();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Reportes ciudadanos ----------
+    match /reportes/{reporteId} {
+      allow read: if isAdmin() || isOwner();
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.estatus == 'pendiente';
+      allow update: if isAdmin()
+        || (isOwner()
+            && resource.data.estatus == 'pendiente'
+            && onlyChanges(['categoria', 'titulo', 'descripcion', 'ubicacion', 'fotoUrl', 'estatus', 'updatedAt'])
+            && request.resource.data.estatus in ['pendiente', 'cancelado']);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Contenido institucional ----------
+    match /configuracion/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /dependencias/{depId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /noticias/{noticiaId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /alertas/{alertaId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Bitácora (inmutable) ----------
+    match /audit_logs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}
