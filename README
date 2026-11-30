@@ -1,0 +1,49 @@
+Tala Digital  
+
+App Android para Gobiernos. Los ciudadanos consultan y pagan su predial, levantan reportes con foto, revisan trámites, el directorio de dependencias y noticias, y reciben alertas de seguridad. El Ayuntamiento administra todo desde un panel con roles.
+
+Versión: v1.1.0
+
+Tecnologías
+Flutter (Dart) con arquitectura MVVM + Provider
+Firebase: Authentication, Cloud Firestore y Storage
+Stripe (pagos en modo prueba, MXN)
+Servidor propio en Node.js + Express (server_stripe/)
+Roles
+Administrador: gestiona ciudadanos, predios, trámites, reportes, noticias, alertas y estadísticas.
+Supervisor: consulta la información en modo solo lectura.
+Ciudadano: consulta y paga sus predios, crea reportes y recibe alertas.
+
+
+
+
+#Instalación rápida
+bash
+git clone <URL del repositorio>
+cd tala_digital
+flutter pub get
+cp .env.example .env
+Coloca tu google-services.json de Firebase en android/app/.
+Llena .env (llave pública de Stripe y URL del servidor) y server_stripe/.env (llave secreta de Stripe).
+Publica firestore.rules en Firebase Console y crea el primer usuario administrador.
+Ejecución
+bash
+
+# Terminal 1: servidor de pagos
+cd server_stripe
+npm install
+npm start
+
+# Terminal 2: app
+flutter run
+
+APK de release: flutter build apk --release
+
+Notas
+Los archivos .env y google-services.json no se suben al repositorio.
+La subida de imágenes requiere el plan Blaze de Firebase.
+La instalación paso a paso, la API, las pruebas y los manuales están en el documento técnico final.
+
+Creador: Angel Ricardo Sanchez Ruiz 
+Carrera:  Tecnologías de la Información 
+CENTRO UNIVERSITARIO DE LOS VALLES
