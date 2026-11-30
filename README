@@ -19,7 +19,7 @@ Ciudadano: consulta y paga sus predios, crea reportes y recibe alertas.
 
 #Instalación rápida
 bash
-git clone <URL del repositorio>
+git clone https://github.com/RikaSpark320/tala-digital.git
 cd tala_digital
 flutter pub get
 cp .env.example .env
